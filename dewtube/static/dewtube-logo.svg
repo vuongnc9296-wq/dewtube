@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="DewTube Logo">
+  <!-- Pure flat Neo-Retro iPod Click-Wheel ring (hollow center, zero red circle) -->
+  <path
+    fill="#F2F3F7"
+    fill-rule="evenodd"
+    d="M 50,4 A 46,46 0 1,1 49.99,4 Z M 50,32 A 18,18 0 1,0 50.01,32 Z"
+  />
+
+  <!-- Subtle flat Neo-Retro cardinal controls -->
+  <g fill="#18181C">
+    <!-- Top (12 o'clock): minimal MENU dots -->
+    <circle cx="44" cy="18" r="2.2" />
+    <circle cx="50" cy="18" r="2.2" />
+    <circle cx="56" cy="18" r="2.2" />
+
+    <!-- Right (3 o'clock): forward -->
+    <polygon points="75,46 82,50 75,54" />
+    <rect x="83" y="46" width="2.4" height="8" rx="1" />
+
+    <!-- Bottom (6 o'clock): play / pause -->
+    <polygon points="44,78 50,82 44,86" />
+    <rect x="52" y="78" width="2.4" height="8" rx="1" />
+    <rect x="56" y="78" width="2.4" height="8" rx="1" />
+
+    <!-- Left (9 o'clock): previous -->
+    <rect x="14.6" y="46" width="2.4" height="8" rx="1" />
+    <polygon points="25,46 18,50 25,54" />
+  </g>
+</svg>

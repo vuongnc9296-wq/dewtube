@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DewTube — YouTube Music to Rockbox iPod</title>
+  <link rel="icon" type="image/svg+xml" href="/static/dewtube-logo.svg?v=3" />
+  <link rel="stylesheet" href="/static/styles.css?v=9" />
+</head>
+
+<body>
+  <div class="ambient-layer" aria-hidden="true">
+    <img id="ambientBackdrop" class="ambient-img" alt="" />
+    <div class="ambient-vignette"></div>
+  </div>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-logo" src="/static/dewtube-logo.svg?v=3" alt="DewTube" width="34" height="34" />
+        <div>
+          <h1 class="brand-title">DewTube<span class="brand-dot">.</span></h1>
+          <p class="brand-subtitle">YOUTUBE → MAC → IPOD</p>
+        </div>
+      </div>
+
+      <!-- Rockbox iPod Live Status Card -->
+      <div class="ipod-status-card" id="ipodStatusCard">
+        <div class="ipod-indicator" id="ipodDot"></div>
+        <div class="ipod-meta">
+          <div class="ipod-title-row">
+            <span class="ipod-name" id="ipodName">Checking iPod…</span>
+            <span class="rockbox-badge hidden" id="rockboxBadge">ROCKBOX</span>
+          </div>
+          <div class="ipod-sub-row">
+            <span id="ipodSpaceText">Scanning /Volumes…</span>
+            <div class="storage-meter hidden" id="ipodMeterWrap">
+              <div class="storage-meter-fill" id="ipodMeterFill"></div>
+            </div>
+          </div>
+        </div>
+        <div class="ipod-actions">
+          <button class="btn btn-ghost btn-xs" id="refreshStatusBtn" title="Re-scan mounted volumes">↻</button>
+          <button class="btn btn-eject btn-xs hidden" id="ejectIpodBtn" title="Run dot_clean & safely eject iPod">⏏
+            Eject</button>
+        </div>
+      </div>
+
+      <!-- Quick Toggles & Auth -->
+      <div class="topbar-controls">
+        <!-- Format Toggle: MP3 vs M4A -->
+        <div class="QuickToggle" title="Output audio format for Rockbox">
+          <span class="toggle-label">Format</span>
+          <div class="segmented" id="formatToggle" role="group" aria-label="Audio Format">
+            <button type="button" data-format="mp3" class="seg-btn active">MP3</button>
+            <button type="button" data-format="m4a" class="seg-btn">M4A</button>
+          </div>
+        </div>
+
+        <!-- Storage Mode Toggle -->
+        <div class="QuickToggle" title="Keep offline copy in ~/Music/DewTube or clean up after verifying iPod transfer">
+          <span class="toggle-label">Mac Copy</span>
+          <div class="segmented" id="storageToggle" role="group" aria-label="Mac Storage Mode">
+            <button type="button" data-storage="keep_mac_copy" class="seg-btn active">Keep on Mac</button>
+            <button type="button" data-storage="cleanup_after_transfer" class="seg-btn">Clean After Sync</button>
+          </div>
+        </div>
+
+        <button class="btn btn-ghost btn-sm" id="openSettingsBtn" title="Advanced encoding & folder settings">⚙
+          Settings</button>
+        <button class="auth-pill" id="authBtn">
+          <img id="authAvatar" class="auth-avatar hidden" alt="" />
+          <span class="auth-dot" id="authDot"></span>
+          <span id="authBtnText">Connect YT Music</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar: Playlists -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <div class="sidebar-title-row">
+            <h2>Your Playlists</h2>
+            <button class="btn btn-ghost btn-xs" id="reloadPlaylistsBtn" title="Reload playlists">↻</button>
+          </div>
+          <input type="search" id="playlistSearchInput" class="search-input" placeholder="Filter playlists…"
+            autocomplete="off" />
+          <div class="sidebar-bulk-row">
+            <span id="selectedPlaylistsCount" class="muted-xs">0 selected</span>
+            <div class="bulk-links">
+              <button type="button" class="link-btn" id="selectAllPlaylistsBtn">Select visible</button>
+              <span>·</span>
+              <button type="button" class="link-btn" id="clearPlaylistsBtn">Clear</button>
+            </div>
+          </div>
+        </div>
+        <div class="playlist-list" id="playlistList">
+          <div class="empty-sidebar" id="sidebarEmpty">
+            Connect your YouTube Music account to browse your playlists &amp; Liked Music.
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Track Inspector -->
+      <main class="content" id="mainContent">
+        <!-- Onboarding / Ready Empty State -->
+        <section class="empty-hero" id="welcomeState">
+          <div class="hero-card">
+            <h2 id="welcomeTitle">Put your YouTube Music playlists straight onto your Rockbox iPod</h2>
+            <p id="welcomeLead">
+              DewTube downloads your playlists in Rockbox-optimized <strong>MP3 (LAME V0)</strong> or
+              <strong>M4A (Apple AAC)</strong>, embeds full <strong>ID3v2.3 / MP4 tags + 500×500 Baseline JPEG cover
+                art</strong>,
+              deduplicates tracks under <code>/Music/&lt;Artist&gt;/&lt;Album&gt;/</code>, and writes UTF-8
+              <code>/Playlists/*.m3u8</code> files without touching your existing iPod library.
+            </p>
+            <div class="hero-checklist" id="welcomeChecklist">
+              <div class="check-item" id="chkFfmpeg">Checking FFmpeg…</div>
+              <div class="check-item" id="chkDeno">Checking bundled Deno…</div>
+              <div class="check-item" id="chkAuth">YouTube Music not connected</div>
+            </div>
+            <button class="btn btn-primary btn-lg" id="heroConnectBtn">Connect YouTube Music</button>
+          </div>
+        </section>
+
+        <!-- Active Playlist View -->
+        <section class="playlist-view hidden" id="playlistView">
+          <div class="playlist-banner">
+            <img id="activePlaylistCover" class="playlist-banner-cover" alt="" />
+            <div class="playlist-banner-info">
+              <div class="banner-eyebrow" id="activePlaylistEyebrow">01 / PLAYLIST</div>
+              <h2 id="activePlaylistTitle">Select a playlist</h2>
+              <p class="banner-stats" id="activePlaylistStats"></p>
+              <div class="banner-toolbar">
+                <input type="search" id="trackSearchInput" class="search-input track-search"
+                  placeholder="Filter tracks in playlist…" autocomplete="off" />
+                <button class="btn btn-ghost btn-sm" id="enrichPlaylistBtn"
+                  title="Fetch canonical album release years & track numbers">
+                  ✦ Enrich Album Metadata
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table class="track-table">
+              <thead>
+                <tr>
+                  <th class="col-check">
+                    <input type="checkbox" id="selectAllTracksCheckbox" title="Select specific tracks" />
+                  </th>
+                  <th class="col-num">#</th>
+                  <th class="col-art"></th>
+                  <th class="col-title">Title &amp; Artist</th>
+                  <th class="col-album">Album</th>
+                  <th class="col-year">Year</th>
+                  <th class="col-dur">Time</th>
+                  <th class="col-status">Status</th>
+                  <th class="col-actions" aria-label="Actions"></th>
+                </tr>
+              </thead>
+              <tbody id="trackTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Floating Liquid Glass Mini Audio Preview Player -->
+        <aside class="mini-player hidden" id="miniPlayer" aria-label="Track Preview Player">
+          <div class="mini-player-art-wrap">
+            <img id="miniPlayerCover" class="mini-player-cover" alt="" />
+          </div>
+
+          <div class="mini-player-body">
+            <div class="mini-player-top">
+              <div class="mini-player-meta">
+                <div class="mini-player-title-row">
+                  <span class="mini-player-title" id="miniPlayerTitle">Track Title</span>
+                  <span class="mini-player-badge hidden" id="miniPlayerStatusBadge">Loading…</span>
+                </div>
+                <div class="mini-player-sub" id="miniPlayerSub">Artist</div>
+              </div>
+
+              <div class="mini-player-controls">
+                <button type="button" class="mini-ctrl-btn" id="miniPrevBtn" title="Previous track in list"
+                  aria-label="Previous track">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                    <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+                  </svg>
+                </button>
+                <button type="button" class="mini-ctrl-btn mini-play-btn" id="miniPlayPauseBtn"
+                  title="Play / Pause (Space)" aria-label="Play or pause preview">
+                  <svg class="mini-icon-play" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"
+                    aria-hidden="true">
+                    <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
+                  </svg>
+                  <svg class="mini-icon-pause hidden" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"
+                    aria-hidden="true">
+                    <rect x="6.5" y="5" width="4" height="14" rx="1.2" />
+                    <rect x="13.5" y="5" width="4" height="14" rx="1.2" />
+                  </svg>
+                  <span class="mini-spinner hidden" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="mini-ctrl-btn" id="miniNextBtn" title="Next track in list"
+                  aria-label="Next track">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                    <path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z" />
+                  </svg>
+                </button>
+
+                <button type="button" class="mini-select-pill" id="miniSelectTrackBtn"
+                  title="Select this track for download or iPod sync">
+                  <span id="miniSelectTrackText">+ Select</span>
+                </button>
+
+                <button type="button" class="mini-ctrl-btn mini-ctrl-sm mini-edit-btn" id="miniEditMetaBtn"
+                  title="Edit track metadata before download" aria-label="Edit track metadata">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </button>
+
+                <div class="mini-volume-group">
+                  <button type="button" class="mini-ctrl-btn mini-ctrl-sm" id="miniMuteBtn" title="Mute / Unmute"
+                    aria-label="Mute or unmute">
+                    <svg class="mini-icon-vol" viewBox="0 0 24 24" width="14" height="14" fill="none"
+                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                      aria-hidden="true">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                    </svg>
+                    <svg class="mini-icon-muted hidden" viewBox="0 0 24 24" width="14" height="14" fill="none"
+                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                      aria-hidden="true">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                      <line x1="23" y1="9" x2="17" y2="15" />
+                      <line x1="17" y1="9" x2="23" y2="15" />
+                    </svg>
+                  </button>
+                  <input type="range" id="miniVolumeSlider" class="mini-range mini-volume-slider" min="0" max="1"
+                    step="0.02" value="0.85" aria-label="Preview volume" />
+                </div>
+
+                <button type="button" class="mini-ctrl-btn mini-ctrl-sm mini-close-btn" id="miniCloseBtn"
+                  title="Close mini player" aria-label="Close mini player">✕</button>
+              </div>
+            </div>
+
+            <div class="mini-player-scrubber">
+              <span class="mini-time" id="miniCurrentTime">0:00</span>
+              <input type="range" id="miniSeekSlider" class="mini-range mini-seek-slider" min="0" max="100" step="0.1"
+                value="0" aria-label="Seek position" />
+              <span class="mini-time" id="miniDuration">--:--</span>
+            </div>
+          </div>
+
+          <audio id="previewAudio" preload="none"></audio>
+          <div id="ytFallbackHost" class="yt-fallback-host" aria-hidden="true"></div>
+        </aside>
+      </main>
+    </div>
+
+    <!-- Backdrop when sync Details sheet is expanded -->
+    <div class="sheet-backdrop hidden" id="sheetBackdrop" aria-hidden="true"></div>
+
+    <!-- Bottom Action Bar & Live Sync Drawer (shown only on playlist/track selection or active sync) -->
+    <footer class="bottom-bar hidden" id="bottomSheet">
+      <!-- Live Job Progress Strip (visible when current-session job is active or finished) -->
+      <div class="job-drawer hidden" id="jobDrawer">
+        <div class="job-drawer-main">
+          <img id="jobTrackCover" class="job-cover" alt="" />
+          <div class="job-info">
+            <div class="job-top-line">
+              <span class="job-step-badge" id="jobStepBadge">Ready</span>
+              <strong id="jobTrackTitle">Preparing…</strong>
+              <span class="muted-xs" id="jobTrackArtist"></span>
+            </div>
+            <div class="job-progress-wrap">
+              <div class="job-progress-bar" id="jobProgressBar"></div>
+            </div>
+          </div>
+          <div class="job-counters">
+            <span class="job-percent" id="jobPercentText">0%</span>
+            <span class="muted-xs" id="jobCounterText">0 / 0</span>
+            <button class="btn btn-retry-header btn-xs hidden" id="retryFailedBtn" title="Retry all failed songs">
+              <svg class="icon-retry" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor"
+                stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+              <span id="retryFailedBtnText">Retry Failed</span>
+            </button>
+            <button class="btn btn-danger btn-xs hidden" id="cancelJobBtn">Cancel</button>
+            <button type="button" class="btn btn-ghost btn-xs btn-expand" id="toggleJobDetailsBtn" aria-expanded="false"
+              aria-controls="jobDetailsPanel" title="Show synced songs list">
+              <span id="toggleJobDetailsLabel">Details</span>
+              <svg class="icon-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <button type="button" class="btn btn-ghost btn-xs hidden" id="dismissJobBtn" title="Dismiss sync summary" aria-label="Dismiss sync summary">✕</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Per-Song Sync Summary -->
+        <div class="job-details-panel hidden" id="jobDetailsPanel">
+          <div class="job-details-header">
+            <div class="job-details-summary" id="jobDetailsSummary"></div>
+            <div class="job-details-actions">
+              <button type="button" class="btn btn-retry-header btn-xs hidden" id="retryFailedPanelBtn"
+                title="Retry all failed songs">
+                <svg class="icon-retry" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor"
+                  stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <polyline points="21 3 21 9 15 9" />
+                </svg>
+                <span id="retryFailedPanelBtnText">Retry Failed</span>
+              </button>
+            </div>
+          </div>
+          <div class="job-items-list" id="jobItemsList"></div>
+        </div>
+      </div>
+
+      <!-- Primary Action Bar -->
+      <div class="action-bar">
+        <div class="selection-summary" id="selectionSummary">
+          Select one or more playlists from the sidebar to download or sync.
+        </div>
+        <div class="action-buttons">
+          <button class="btn btn-secondary" id="downloadMacBtn" disabled>
+            ⬇ Download Offline to Mac
+          </button>
+          <button class="btn btn-primary" id="syncIpodBtn" disabled>
+            ⚡ Download &amp; Transfer to iPod
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- YouTube Music Auth Modal -->
+  <div class="modal-backdrop hidden" id="authModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+      <div class="modal-header">
+        <h3 id="authModalTitle">Connect YouTube Music</h3>
+        <button class="btn btn-ghost btn-xs" id="closeAuthModalBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="account-switcher-card hidden" id="accountSwitcherCard">
+          <div class="account-switcher-header">
+            <h4>Connected Google Account</h4>
+            <span class="muted-xs" id="accountSwitcherHint">Checking accounts…</span>
+          </div>
+          <div class="account-list" id="accountList"></div>
+        </div>
+
+        <div class="browser-connect-card">
+          <div class="browser-connect-header">
+            <div>
+              <h4>Quick Connect from Browser</h4>
+              <p class="muted-xs">
+                1-click login using your browser's active YouTube Music session. No DevTools needed.
+              </p>
+            </div>
+          </div>
+          <div class="browser-connect-row">
+            <select id="authBrowserSelect" class="input" aria-label="Select browser">
+              <option value="dia">Dia</option>
+              <option value="arc">Arc</option>
+              <option value="chrome">Google Chrome</option>
+              <option value="brave">Brave</option>
+              <option value="edge">Microsoft Edge</option>
+              <option value="chromium">Chromium</option>
+              <option value="vivaldi">Vivaldi</option>
+              <option value="opera">Opera</option>
+              <option value="firefox">Firefox</option>
+              <option value="safari">Safari</option>
+            </select>
+            <button type="button" class="btn btn-primary" id="connectBrowserBtn">
+              ↻ Connect from Browser
+            </button>
+          </div>
+          <p class="field-hint">
+            macOS may prompt for Keychain access once so DewTube can read your <code>music.youtube.com</code> cookie.
+            Audio downloads stay cookie-free.
+          </p>
+        </div>
+
+        <details class="advanced-auth-details">
+          <summary>Advanced: Paste cURL / Request Headers manually</summary>
+          <div class="advanced-auth-body">
+            <p class="modal-lead">
+              Stored locally at <code>~/.dewtube/browser.json</code> (<code>0600</code>).
+            </p>
+            <ol class="steps-list">
+              <li>Open <a href="https://music.youtube.com" target="_blank" rel="noreferrer">music.youtube.com</a> while
+                signed in.</li>
+              <li>Open DevTools (<kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>I</kbd>) → <strong>Network</strong> → filter
+                <code>browse</code>.
+              </li>
+              <li>Click <strong>Library</strong>, right-click <code>POST browse</code> → <strong>Copy → Copy as
+                  cURL</strong>, and paste below:</li>
+            </ol>
+            <textarea id="authHeadersTextarea" class="code-textarea" rows="5"
+              placeholder="curl 'https://music.youtube.com/youtubei/v1/browse?...' -H 'cookie: ...'&#10;— or raw request headers —"></textarea>
+            <div class="advanced-auth-actions">
+              <button class="btn btn-secondary btn-sm" id="saveAuthBtn">Verify &amp; Save Headers</button>
+            </div>
+          </div>
+        </details>
+
+        <div class="modal-error hidden" id="authErrorBox"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger btn-sm hidden" id="disconnectAuthBtn">Disconnect Account</button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" id="cancelAuthModalBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Advanced Settings Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-header">
+        <h3 id="settingsModalTitle">DewTube Settings</h3>
+        <button class="btn btn-ghost btn-xs" id="closeSettingsModalBtn">✕</button>
+      </div>
+      <div class="modal-body form-grid">
+        <label class="field">
+          <span>MP3 Encoding Quality (LAME 44.1 kHz)</span>
+          <select id="settingMp3Quality" class="input">
+            <option value="v0">V0 VBR (~245 kbps — recommended for Rockbox battery)</option>
+            <option value="320k">320 kbps CBR</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Non-Square Video Thumbnail Framing (500×500 Baseline JPEG)</span>
+          <select id="settingCropMode" class="input">
+            <option value="center_crop">Center Crop 1:1 (fills Rockbox album art frame)</option>
+            <option value="pad_square">Pad to 1:1 Square (letterbox bars)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Mac Offline Library Folder</span>
+          <input type="text" id="settingMacLibraryDir" class="input" placeholder="~/Music/DewTube" />
+        </label>
+
+        <label class="field">
+          <span>Custom Rockbox iPod Mount Override (optional)</span>
+          <input type="text" id="settingIpodOverride" class="input"
+            placeholder="Auto-detect /Volumes/<IPOD>/.rockbox" />
+          <small class="field-hint">Leave blank to auto-detect any mounted volume with a <code>.rockbox</code>
+            folder.</small>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" id="cancelSettingsBtn">Cancel</button>
+        <button class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pre-Download Track Metadata Editor Modal -->
+  <div class="modal-backdrop hidden" id="metadataModal">
+    <div class="modal modal-metadata" role="dialog" aria-modal="true" aria-labelledby="metadataModalTitle">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 id="metadataModalTitle">Edit Track Metadata</h3>
+          <span class="pill pill-edited hidden" id="metaEditedBadge">Edited</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-xs" id="closeMetadataModalBtn" aria-label="Close metadata editor">✕</button>
+      </div>
+
+      <form id="metadataForm" novalidate>
+        <div class="modal-body meta-modal-body">
+          <div class="meta-preview-card">
+            <div class="meta-cover-wrap">
+              <img id="metaCoverPreview" class="meta-cover-preview" alt="Cover art preview" />
+            </div>
+            <div class="meta-preview-info">
+              <div class="meta-original-summary" id="metaOriginalSummary"></div>
+              <div class="meta-quick-tools">
+                <button type="button" class="btn btn-ghost btn-xs" id="metaCleanTitleBtn"
+                  title="Strip (Official Video), [Lyrics], [4K], etc. from title">
+                  ✦ Clean Title
+                </button>
+                <button type="button" class="btn btn-ghost btn-xs hidden" id="metaSplitArtistTitleBtn"
+                  title="Split 'Artist - Title' into Artist and Title fields">
+                  ⇄ Split Artist - Title
+                </button>
+                <button type="button" class="btn btn-ghost btn-xs" id="metaUploadCoverBtn"
+                  title="Choose a local image file (auto-normalized to 500×500 Baseline JPEG)">
+                  ↑ Upload Cover…
+                </button>
+                <input type="file" id="metaCoverFileInput" class="hidden"
+                  accept="image/png,image/jpeg,image/webp,image/gif" />
+              </div>
+              <div class="meta-path-row" title="Target file path on Rockbox iPod &amp; Mac library">
+                <span class="meta-path-label">Path</span>
+                <code class="meta-path-code" id="metaPathPreview">/Music/Artist/Album/01 - Title.mp3</code>
+              </div>
+            </div>
+          </div>
+
+          <div class="meta-fields-grid">
+            <label class="field meta-col-full">
+              <span>Title</span>
+              <input type="text" id="metaTitleInput" class="input" placeholder="Track title" autocomplete="off" />
+            </label>
+
+            <label class="field">
+              <span>Artist</span>
+              <input type="text" id="metaArtistInput" class="input" placeholder="Track artist(s)" autocomplete="off" />
+            </label>
+
+            <label class="field">
+              <span>Album Artist <small class="field-hint">(folder name)</small></span>
+              <input type="text" id="metaAlbumArtistInput" class="input" placeholder="Same as Artist" autocomplete="off" />
+            </label>
+
+            <label class="field meta-col-full">
+              <span>Album</span>
+              <input type="text" id="metaAlbumInput" class="input" placeholder="Album title" autocomplete="off" />
+            </label>
+
+            <div class="meta-numbers-row meta-col-full">
+              <label class="field">
+                <span>Track #</span>
+                <input type="number" id="metaTrackNumberInput" class="input" min="1" max="9999" placeholder="—" />
+              </label>
+
+              <label class="field">
+                <span>Total Tracks</span>
+                <input type="number" id="metaTotalTracksInput" class="input" min="1" max="9999" placeholder="—" />
+              </label>
+
+              <label class="field">
+                <span>Disc #</span>
+                <input type="number" id="metaDiscNumberInput" class="input" min="1" max="99" placeholder="1" />
+              </label>
+
+              <label class="field">
+                <span>Total Discs</span>
+                <input type="number" id="metaTotalDiscsInput" class="input" min="1" max="99" placeholder="1" />
+              </label>
+
+              <label class="field">
+                <span>Year</span>
+                <input type="text" id="metaYearInput" class="input" inputmode="numeric" maxlength="4" placeholder="YYYY" autocomplete="off" />
+              </label>
+            </div>
+
+            <label class="field meta-col-full">
+              <span>Cover Art URL <small class="field-hint">(500×500 Baseline JPEG embedded on download)</small></span>
+              <input type="text" id="metaCoverUrlInput" class="input" placeholder="https://... or upload an image above" autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="modal-error hidden" id="metaErrorBox"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger btn-sm hidden" id="resetMetadataBtn"
+            title="Discard custom edits and restore original YouTube Music metadata">
+            Reset to Original
+          </button>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost" id="cancelMetadataBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveMetadataBtn">Save Metadata</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=8"></script>
+</body>
+
+</html>

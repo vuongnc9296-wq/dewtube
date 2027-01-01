@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# macOS
+.DS_Store
+DewTube.app/
+macos/.build_tmp/
+
+# Local credentials & runtime state
+.agents/
+.dewtube/
+browser.json
+cookies*.txt
+*.db
+*.db-wal
+*.db-shm
