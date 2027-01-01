@@ -9,6 +9,18 @@ DewTube ships with:
 
 For a concise, categorized breakdown of every implemented capability across the native macOS app, web UI, backend, and test suite, see **[`FEATURES.md`](FEATURES.md)**.
 
+## Screenshots
+
+![DewTube Library View — Obsidian Liquid Glass](docs/screenshot-library.jpg)
+
+| Mini Player & Cross-Playlist Selection | Selected Queue (Grouped by Playlist) |
+| :---: | :---: |
+| ![DewTube Mini Player](docs/screenshot-mini-player.jpg) | ![DewTube Selected Queue](docs/screenshot-queue.jpg) |
+
+| Themes & iPod Firmware Settings | 1-Click Browser Connect | iPod Storage Inspector (`⌘I`) |
+| :---: | :---: | :---: |
+| ![DewTube Settings](docs/screenshot-settings.jpg) | ![DewTube Connect](docs/screenshot-connect.jpg) | ![DewTube Inspector](docs/screenshot-inspector.jpg) |
+
 ---
 
 ## Architecture & Project Layout
